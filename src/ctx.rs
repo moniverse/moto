@@ -77,35 +77,52 @@ pub async fn get_tasks() -> Vec<Task> {
 }
 
 pub async fn is_moto_installed() -> bool {
-    let user_dir = env::var("USERPROFILE").unwrap();
-    let moto_dir = format!("{}\\moto", user_dir);
-    let moto_exe = format!("{}\\moto.exe", moto_dir);
-    Path::new(&moto_exe).exists()
+    if let Some(user_dir) = dirs::home_dir() {
+        let moto_dir = user_dir.join("moto");
+
+        #[cfg(target_os = "windows")]
+        let moto_exe = moto_dir.join("moto.exe");
+
+        #[cfg(not(target_os = "windows"))]
+        let moto_exe = moto_dir.join("moto");
+
+        moto_exe.exists()
+    } else {
+        false
+    }
 }
 
 pub async fn install_moto() {
-    // Copy the moto binary to user/.moto directory
-    let user_dir = env::var("USERPROFILE").unwrap();
-    let moto_dir = format!("{}\\moto", user_dir);
-    let moto_exe = format!("{}\\moto.exe",  moto_dir);
+    if let Some(user_dir) = dirs::home_dir() {
+        let moto_dir = user_dir.join("moto");
 
-    // Create the moto directory
-    if !Path::new(&moto_dir).exists() {
-        fs::create_dir_all(&moto_dir).unwrap();
+        if !moto_dir.exists() {
+            fs::create_dir_all(&moto_dir).unwrap();
+        }
+
+        let self_exe = env::current_exe().unwrap().to_path_buf();
+
+        #[cfg(target_os = "windows")]
+        let moto_exe = moto_dir.join("moto.exe");
+
+        #[cfg(not(target_os = "windows"))]
+        let moto_exe = moto_dir.join("moto");
+
+        if !moto_exe.exists() {
+            fs::copy(self_exe, &moto_exe).unwrap();
+        }
+
+        let path_var = "PATH";
+        if let Ok(path_value) = env::var(path_var) {
+            #[cfg(target_os = "windows")]
+            let separator = ";";
+            #[cfg(not(target_os = "windows"))]
+            let separator = ":";
+
+            let new_path = format!("{}{}{}", moto_dir.to_string_lossy(), separator, path_value);
+            env::set_var(path_var, &new_path);
+        }
     }
-
-    // Copy the moto binary to the moto directory
-    let self_exe = env::current_exe().unwrap().to_path_buf();
-    if !Path::new(&moto_exe).exists() {
-        fs::copy(self_exe, &moto_exe).unwrap();
-    }
-
-    // Add the path to PATH
-    let path_var = "PATH";
-    let mut path_value = String::from(env::var(path_var).unwrap());
-    path_value.push_str(";");
-    path_value.push_str(&moto_dir);
-    env::set_var(path_var, &path_value);
 }
 
 

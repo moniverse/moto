@@ -376,7 +376,7 @@ pub fn parse_task(input: &str) -> IResult<&str, Task> {
         input,
         Task {
             identifer: identifier,
-            body: String::from(body),
+            body: body.split_whitespace().collect::<Vec<&str>>().join(" "),
             runtime,
         },
     ))
@@ -475,7 +475,7 @@ pub fn parse_block(input: &str) -> IResult<&str, Block> {
 
     Ok((
         input,
-        Block::new( identifer, body, runtime)
+        Block::new( identifer, body.split_whitespace().collect::<Vec<&str>>().join(" "), runtime)
     ))
 }
 

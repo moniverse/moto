@@ -186,6 +186,9 @@ pub fn display_selection_menu(
                     }
                 }
                 KeyCode::Enter => {
+                    if filtered_choices.is_empty() {
+                        continue;
+                    }
                     execute!(
                         std::io::stdout(),
                         crossterm::cursor::Show,
@@ -397,10 +400,14 @@ impl From<Task> for AsyncChoice {
 
         AsyncChoice::new(name, description,  Arc::new(move || {
             let task = task.clone();
-            let code = task.get_code();
-            let runtime = task.runtime();
             Pin::from(Box::new(async move {
-                execute(code, runtime, "run").await.unwrap();
+                if let Some(fx) = get_internal_function(task.name()).await {
+                    fx().await;
+                } else {
+                    let code = task.get_code();
+                    let runtime = task.runtime();
+                    execute(code, runtime, "run").await.unwrap();
+                }
             }))
         }), file_path)
     }
